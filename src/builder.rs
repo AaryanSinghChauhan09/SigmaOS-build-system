@@ -120,3 +120,57 @@ pub struct VerificationResult {
     pub errors: Vec<String>,
     pub warnings: Vec<String>,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_build_options_default() {
+        let opts = BuildOptions::default();
+        assert!(opts.parallel);
+        assert!(!opts.clean);
+        assert!(!opts.verbose);
+        assert!(opts.reproducible);
+    }
+
+    #[test]
+    fn test_build_manifest_creation() {
+        let manifest = BuildManifest {
+            name: "test-package".to_string(),
+            version: "1.0.0".to_string(),
+            description: "Test package".to_string(),
+            packages: vec!["pkg1".to_string()],
+            build_options: BuildOptions::default(),
+        };
+        assert_eq!(manifest.name, "test-package");
+        assert_eq!(manifest.version, "1.0.0");
+        assert_eq!(manifest.packages.len(), 1);
+    }
+
+    #[test]
+    fn test_verification_result() {
+        let result = VerificationResult {
+            valid: true,
+            errors: vec![],
+            warnings: vec![],
+        };
+        assert!(result.valid);
+        assert!(result.errors.is_empty());
+        assert!(result.warnings.is_empty());
+    }
+
+    #[test]
+    fn test_build_result_structure() {
+        let result = BuildResult {
+            packages: vec![],
+            verification: VerificationResult {
+                valid: true,
+                errors: vec![],
+                warnings: vec![],
+            },
+        };
+        assert!(result.verification.valid);
+        assert_eq!(result.packages.len(), 0);
+    }
+}
