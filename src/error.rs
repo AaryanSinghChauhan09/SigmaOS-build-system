@@ -25,4 +25,7 @@ pub enum BuildError {
 
     #[error("Verification failed: {0}")]
     VerificationFailed(String),
+
+    #[error("Invalid configuration: {0}")]
+    Config(String),
 }

@@ -87,8 +87,7 @@ impl PackageBuilder {
             return Err(BuildError::BuildFailed(package_name.to_string()));
         }
 
-        let pkg_file =
-            source_dir.join(format!("{}-1.0.0-x86_64.sigma.pkg.zst", package_name));
+        let pkg_file = source_dir.join(format!("{}-1.0.0-x86_64.sigma.pkg.zst", package_name));
 
         if pkg_file.exists() {
             Ok(pkg_file)

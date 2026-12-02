@@ -20,6 +20,10 @@ pub struct BuildOptions {
     pub clean: bool,
     pub verbose: bool,
     pub reproducible: bool,
+    /// Cross-compilation target triple (e.g. `aarch64-unknown-linux-gnu`).
+    /// `None` builds for the host.
+    #[serde(default)]
+    pub target: Option<String>,
 }
 
 impl Default for BuildOptions {
@@ -29,6 +33,63 @@ impl Default for BuildOptions {
             clean: false,
             verbose: false,
             reproducible: true,
+            target: None,
+        }
+    }
+}
+
+/// Target triples SigmaOS supports for cross-compilation.
+pub const SUPPORTED_TARGETS: &[&str] = &[
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "armv7-unknown-linux-gnueabihf",
+    "riscv64gc-unknown-linux-gnu",
+    "x86_64-unknown-linux-musl",
+    "aarch64-unknown-linux-musl",
+];
+
+/// Best-effort host triple lookup within the supported set.
+fn host_triple() -> Option<&'static str> {
+    let arch = std::env::consts::ARCH;
+    let env = std::env::consts::OS;
+    if env != "linux" {
+        return None;
+    }
+    SUPPORTED_TARGETS.iter().copied().find(|t| {
+        t.starts_with(&format!("{arch}-"))
+            && if cfg!(target_env = "musl") {
+                t.ends_with("-musl")
+            } else {
+                t.ends_with("-gnu")
+            }
+    })
+}
+
+impl BuildOptions {
+    /// Whether this build targets a non-host architecture.
+    pub fn is_cross(&self) -> bool {
+        match &self.target {
+            None => false,
+            Some(t) => Some(t.as_str()) != host_triple(),
+        }
+    }
+
+    /// Validate the target triple against the supported set.
+    pub fn validate_target(&self) -> Result<(), BuildError> {
+        if let Some(t) = &self.target {
+            if !SUPPORTED_TARGETS.contains(&t.as_str()) {
+                return Err(BuildError::Config(format!("unsupported cross target: {t}")));
+            }
+        }
+        Ok(())
+    }
+
+    /// Environment overrides applied to the build for cross-compilation.
+    /// Empty for host builds.
+    pub fn cross_env(&self) -> Vec<(String, String)> {
+        match &self.target {
+            Some(t) if self.is_cross() => vec![("CARGO_BUILD_TARGET".to_string(), t.clone())],
+            _ => Vec::new(),
         }
     }
 }
@@ -58,6 +119,7 @@ impl BuildSystem {
     }
 
     pub fn build(&self) -> Result<BuildResult, BuildError> {
+        self.manifest.build_options.validate_target()?;
         log::info!("Starting build for {}", self.manifest.name);
 
         if self.manifest.build_options.clean {
@@ -132,6 +194,61 @@ mod tests {
         assert!(!opts.clean);
         assert!(!opts.verbose);
         assert!(opts.reproducible);
+        assert!(opts.target.is_none());
+        assert!(!opts.is_cross());
+        assert!(opts.cross_env().is_empty());
+        assert!(opts.validate_target().is_ok());
+    }
+
+    #[test]
+    fn test_supported_targets_nonempty() {
+        assert!(!SUPPORTED_TARGETS.is_empty());
+        assert!(SUPPORTED_TARGETS.contains(&"x86_64-unknown-linux-gnu"));
+        assert!(SUPPORTED_TARGETS.contains(&"aarch64-unknown-linux-gnu"));
+    }
+
+    #[test]
+    fn test_validate_target_rejects_unknown_triple() {
+        let mut opts = BuildOptions::default();
+        opts.target = Some("mips64-unknown-linux-gnuabi64".to_string());
+        assert!(matches!(opts.validate_target(), Err(BuildError::Config(_))));
+    }
+
+    #[test]
+    fn test_validate_target_accepts_supported() {
+        for t in SUPPORTED_TARGETS {
+            let mut opts = BuildOptions::default();
+            opts.target = Some((*t).to_string());
+            assert!(opts.validate_target().is_ok(), "target {t} rejected");
+        }
+    }
+
+    #[test]
+    fn test_cross_env_sets_cargo_build_target() {
+        let mut opts = BuildOptions::default();
+        opts.target = Some("aarch64-unknown-linux-gnu".to_string());
+        if opts.is_cross() {
+            let env = opts.cross_env();
+            assert_eq!(env.len(), 1);
+            assert_eq!(env[0].0, "CARGO_BUILD_TARGET");
+            assert_eq!(env[0].1, "aarch64-unknown-linux-gnu");
+        } else {
+            // Host happens to be aarch64-gnu: still valid, env may be empty
+            assert!(
+                opts.cross_env().is_empty() || opts.cross_env()[0].1 == "aarch64-unknown-linux-gnu"
+            );
+        }
+    }
+
+    #[test]
+    fn test_target_survives_toml_roundtrip() {
+        let opts = BuildOptions {
+            target: Some("riscv64gc-unknown-linux-gnu".to_string()),
+            ..BuildOptions::default()
+        };
+        let text = toml::to_string(&opts).unwrap();
+        let back: BuildOptions = toml::from_str(&text).unwrap();
+        assert_eq!(back.target.as_deref(), Some("riscv64gc-unknown-linux-gnu"));
     }
 
     #[test]

@@ -28,7 +28,10 @@ fn main() {
     let manifest = match BuildSystem::load_manifest(&manifest_path) {
         Ok(m) => m,
         Err(e) => {
-            eprintln!("sigma-build: cannot load manifest {}: {e}", manifest_path.display());
+            eprintln!(
+                "sigma-build: cannot load manifest {}: {e}",
+                manifest_path.display()
+            );
             exit(1);
         }
     };
@@ -64,7 +67,11 @@ fn main() {
                     println!("built {} package(s)", r.packages.len());
                     println!(
                         "verification: {}",
-                        if r.verification.valid { "valid" } else { "FAILED" }
+                        if r.verification.valid {
+                            "valid"
+                        } else {
+                            "FAILED"
+                        }
                     );
                     for e in &r.verification.errors {
                         eprintln!("  error: {e}");
