@@ -209,24 +209,30 @@ mod tests {
 
     #[test]
     fn test_validate_target_rejects_unknown_triple() {
-        let mut opts = BuildOptions::default();
-        opts.target = Some("mips64-unknown-linux-gnuabi64".to_string());
+        let opts = BuildOptions {
+            target: Some("mips64-unknown-linux-gnuabi64".to_string()),
+            ..BuildOptions::default()
+        };
         assert!(matches!(opts.validate_target(), Err(BuildError::Config(_))));
     }
 
     #[test]
     fn test_validate_target_accepts_supported() {
         for t in SUPPORTED_TARGETS {
-            let mut opts = BuildOptions::default();
-            opts.target = Some((*t).to_string());
+            let opts = BuildOptions {
+                target: Some((*t).to_string()),
+                ..BuildOptions::default()
+            };
             assert!(opts.validate_target().is_ok(), "target {t} rejected");
         }
     }
 
     #[test]
     fn test_cross_env_sets_cargo_build_target() {
-        let mut opts = BuildOptions::default();
-        opts.target = Some("aarch64-unknown-linux-gnu".to_string());
+        let opts = BuildOptions {
+            target: Some("aarch64-unknown-linux-gnu".to_string()),
+            ..BuildOptions::default()
+        };
         if opts.is_cross() {
             let env = opts.cross_env();
             assert_eq!(env.len(), 1);
