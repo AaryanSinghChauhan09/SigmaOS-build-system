@@ -1,7 +1,7 @@
 [component]
 name = "SigmaOS-build-system"
 tier = 2
-stability = "scaffold"
+stability = "beta"
 language = "rust"
 description = "SigmaOS package build system — build orchestration and packaging pipeline (DevOps)"
 upstream = []
