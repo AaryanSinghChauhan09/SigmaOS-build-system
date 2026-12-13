@@ -22,9 +22,16 @@ impl BuildVerifier {
         let mut errors = Vec::new();
         let mut warnings = Vec::new();
 
+        tracing::debug!("running manifest verification");
         self.verify_manifest(manifest, &mut errors, &mut warnings)?;
+        tracing::debug!("running package verification");
         self.verify_packages(manifest, root, &mut errors, &mut warnings)?;
+        tracing::debug!("running checksum verification");
         self.verify_checksums(manifest, root, &mut errors, &mut warnings)?;
+
+        for w in &warnings {
+            tracing::warn!(warning = %w, "verification warning");
+        }
 
         Ok(VerificationResult {
             valid: errors.is_empty(),

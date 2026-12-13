@@ -1,9 +1,9 @@
+use crate::checksum;
 use crate::error::BuildError;
+use crate::tools;
 use serde::{Deserialize, Serialize};
-use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// Native SigmaOS package formats.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -34,7 +34,11 @@ impl PackageBuilder {
         Self { format }
     }
 
-    pub fn build_package(&self, package_name: &str) -> Result<PackageResult, BuildError> {
+    pub fn build_package(
+        &self,
+        package_name: &str,
+        version: &str,
+    ) -> Result<PackageResult, BuildError> {
         let build_dir = PathBuf::from("build").join(package_name);
         fs::create_dir_all(&build_dir)?;
 
@@ -46,20 +50,24 @@ impl PackageBuilder {
 
         let output_path = match self.format {
             PackageFormat::SigmaPkg => {
-                self.build_sigma_package(&source_dir, &build_dir, package_name)?
+                self.build_sigma_package(&source_dir, &build_dir, package_name, version)?
             }
-            PackageFormat::Deb => self.build_deb_package(&source_dir, &build_dir, package_name)?,
-            PackageFormat::Rpm => self.build_rpm_package(&source_dir, &build_dir, package_name)?,
+            PackageFormat::Deb => {
+                self.build_deb_package(&source_dir, &build_dir, package_name, version)?
+            }
+            PackageFormat::Rpm => {
+                self.build_rpm_package(&source_dir, &build_dir, package_name, version)?
+            }
             PackageFormat::Tarball => {
-                self.build_tarball_package(&source_dir, &build_dir, package_name)?
+                self.build_tarball_package(&source_dir, &build_dir, package_name, version)?
             }
         };
 
-        let checksum = self.calculate_checksum(&output_path)?;
+        let checksum = checksum::sha256_file(&output_path)?;
 
         Ok(PackageResult {
             name: package_name.to_string(),
-            version: "1.0.0".to_string(),
+            version: version.to_string(),
             path: output_path,
             checksum,
         })
@@ -71,30 +79,24 @@ impl PackageBuilder {
         source_dir: &Path,
         build_dir: &Path,
         package_name: &str,
+        version: &str,
     ) -> Result<PathBuf, BuildError> {
         let sigma_build_dir = build_dir.join("sigma-pkgbuild");
         fs::create_dir_all(&sigma_build_dir)?;
 
-        let sigma_build_bin =
-            env::var("SIGMA_BUILD_BIN").unwrap_or_else(|_| "sigma-build".to_string());
+        let sigma_build_bin = tools::resolve("SIGMA_BUILD_BIN", "sigma-build");
 
-        let output = Command::new(&sigma_build_bin)
-            .args(["--force", "--no-confirm"])
-            .current_dir(source_dir)
-            .output()?;
+        tools::run(&sigma_build_bin, &["--force", "--no-confirm"], source_dir)?;
 
-        if !output.status.success() {
-            return Err(BuildError::BuildFailed(package_name.to_string()));
-        }
-
-        let pkg_file = source_dir.join(format!("{}-1.0.0-x86_64.sigma.pkg.zst", package_name));
+        let pkg_file =
+            source_dir.join(format!("{}-{}-x86_64.sigma.pkg.zst", package_name, version));
 
         if pkg_file.exists() {
             Ok(pkg_file)
         } else {
             Err(BuildError::PackageNotFound(format!(
-                "{}-1.0.0-x86_64.sigma.pkg.zst",
-                package_name
+                "{}-{}-x86_64.sigma.pkg.zst",
+                package_name, version
             )))
         }
     }
@@ -104,27 +106,32 @@ impl PackageBuilder {
         source_dir: &Path,
         build_dir: &Path,
         package_name: &str,
+        version: &str,
     ) -> Result<PathBuf, BuildError> {
         let deb_dir = build_dir.join("deb");
         fs::create_dir_all(&deb_dir)?;
 
-        let output = Command::new("dpkg-buildpackage")
-            .args(["-b", "-uc", "-us"])
-            .current_dir(source_dir)
-            .output()?;
+        tools::run(
+            &tools::resolve("SIGMA_DPKG_BUILD_BIN", "dpkg-buildpackage"),
+            &["-b", "-uc", "-us"],
+            source_dir,
+        )
+        .map_err(|e| match e {
+            BuildError::BuildFailed { stderr, .. } => BuildError::BuildFailed {
+                package: package_name.to_string(),
+                stderr,
+            },
+            other => other,
+        })?;
 
-        if !output.status.success() {
-            return Err(BuildError::BuildFailed(package_name.to_string()));
-        }
-
-        let deb_file = deb_dir.join(format!("{}_1.0.0_amd64.deb", package_name));
+        let deb_file = deb_dir.join(format!("{}_{}_amd64.deb", package_name, version));
 
         if deb_file.exists() {
             Ok(deb_file)
         } else {
             Err(BuildError::PackageNotFound(format!(
-                "{}_1.0.0_amd64.deb",
-                package_name
+                "{}_{}_amd64.deb",
+                package_name, version
             )))
         }
     }
@@ -134,27 +141,33 @@ impl PackageBuilder {
         source_dir: &Path,
         build_dir: &Path,
         package_name: &str,
+        version: &str,
     ) -> Result<PathBuf, BuildError> {
         let rpm_dir = build_dir.join("rpm");
         fs::create_dir_all(&rpm_dir)?;
 
-        let output = Command::new("rpmbuild")
-            .args(["-ba", "--define", "_topdir", build_dir.to_str().unwrap()])
-            .current_dir(source_dir)
-            .output()?;
+        let topdir = build_dir.to_str().unwrap_or(".").to_string();
+        tools::run(
+            &tools::resolve("SIGMA_RPMBUILD_BIN", "rpmbuild"),
+            &["-ba", "--define", "_topdir", &topdir],
+            source_dir,
+        )
+        .map_err(|e| match e {
+            BuildError::BuildFailed { stderr, .. } => BuildError::BuildFailed {
+                package: package_name.to_string(),
+                stderr,
+            },
+            other => other,
+        })?;
 
-        if !output.status.success() {
-            return Err(BuildError::BuildFailed(package_name.to_string()));
-        }
-
-        let rpm_file = rpm_dir.join(format!("{}-1.0.0-1.x86_64.rpm", package_name));
+        let rpm_file = rpm_dir.join(format!("{}-{}-1.x86_64.rpm", package_name, version));
 
         if rpm_file.exists() {
             Ok(rpm_file)
         } else {
             Err(BuildError::PackageNotFound(format!(
-                "{}-1.0.0-1.x86_64.rpm",
-                package_name
+                "{}-{}-1.x86_64.rpm",
+                package_name, version
             )))
         }
     }
@@ -164,37 +177,36 @@ impl PackageBuilder {
         source_dir: &Path,
         build_dir: &Path,
         package_name: &str,
+        version: &str,
     ) -> Result<PathBuf, BuildError> {
-        let tarball_path = build_dir.join(format!("{}-1.0.0.tar.gz", package_name));
+        // Resolve build_dir to an absolute path so the archive tool receives an
+        // absolute output path regardless of the caller's working directory.
+        let abs_build_dir = build_dir
+            .canonicalize()
+            .unwrap_or_else(|_| build_dir.to_path_buf());
+        let abs_source_dir = source_dir
+            .canonicalize()
+            .unwrap_or_else(|_| source_dir.to_path_buf());
 
-        let output = Command::new("tar")
-            .args([
-                "-czf",
-                tarball_path.to_str().unwrap(),
-                "-C",
-                source_dir.to_str().unwrap(),
-                ".",
-            ])
-            .output()?;
+        let tarball_path = abs_build_dir.join(format!("{}-{}.tar.gz", package_name, version));
 
-        if !output.status.success() {
-            return Err(BuildError::BuildFailed(package_name.to_string()));
-        }
+        let tarball_str = tarball_path.to_str().unwrap_or(".").to_string();
+        let source_str = abs_source_dir.to_str().unwrap_or(".").to_string();
+
+        tools::run(
+            &tools::resolve("SIGMA_TAR_BIN", "tar"),
+            &["-czf", &tarball_str, "-C", &source_str, "."],
+            &abs_build_dir,
+        )
+        .map_err(|e| match e {
+            BuildError::BuildFailed { stderr, .. } => BuildError::BuildFailed {
+                package: package_name.to_string(),
+                stderr,
+            },
+            other => other,
+        })?;
 
         Ok(tarball_path)
-    }
-
-    fn calculate_checksum(&self, path: &Path) -> Result<String, BuildError> {
-        let output = Command::new("sha256sum").arg(path).output()?;
-
-        if output.status.success() {
-            let checksum = String::from_utf8_lossy(&output.stdout);
-            Ok(checksum.split_whitespace().next().unwrap_or("").to_string())
-        } else {
-            Err(BuildError::ChecksumFailed(
-                path.to_string_lossy().to_string(),
-            ))
-        }
     }
 }
 
@@ -216,7 +228,7 @@ mod tests {
     #[test]
     fn test_build_sigma_pkg_missing_source_aaa() {
         let builder = PackageBuilder::with_format(PackageFormat::SigmaPkg);
-        let result = builder.build_package("non-existent-pkg-xyz");
+        let result = builder.build_package("non-existent-pkg-xyz", "1.0.0");
         assert!(matches!(result, Err(BuildError::PackageNotFound(_))));
     }
 
@@ -226,7 +238,7 @@ mod tests {
     #[test]
     fn test_build_deb_missing_source_aaa() {
         let builder = PackageBuilder::with_format(PackageFormat::Deb);
-        let result = builder.build_package("non-existent-pkg-xyz");
+        let result = builder.build_package("non-existent-pkg-xyz", "1.0.0");
         assert!(matches!(result, Err(BuildError::PackageNotFound(_))));
     }
 
@@ -236,7 +248,7 @@ mod tests {
     #[test]
     fn test_build_rpm_missing_source_aaa() {
         let builder = PackageBuilder::with_format(PackageFormat::Rpm);
-        let result = builder.build_package("non-existent-pkg-xyz");
+        let result = builder.build_package("non-existent-pkg-xyz", "1.0.0");
         assert!(matches!(result, Err(BuildError::PackageNotFound(_))));
     }
 
@@ -247,7 +259,7 @@ mod tests {
     fn test_new_builder_defaults_to_sigma_pkg_aaa() {
         let builder = PackageBuilder::new().expect("builder should construct");
         // format is SigmaPkg by default
-        let result = builder.build_package("any-package");
+        let result = builder.build_package("any-package", "1.0.0");
         assert!(matches!(result, Err(BuildError::PackageNotFound(_))));
     }
 }

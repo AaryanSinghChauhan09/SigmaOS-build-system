@@ -1,9 +1,10 @@
 [component]
 name = "SigmaOS-build-system"
+version = "0.2.0"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "SigmaOS package build system — build orchestration and packaging pipeline (DevOps)"
+description = "SigmaOS package build system — build orchestration and packaging pipeline"
 upstream = []
 
 [contract]
@@ -11,6 +12,24 @@ provides = ["component"]
 depends_on = []
 
 [maturity]
-status = "Implemented"
-test_evidence = "Compiles and passes AAA unit tests"
-next_milestone = "Hardware and runtime integration"
+status = "implemented"
+test_evidence = "Compiles and passes unit, integration, and property-based tests (33 tests total)"
+next_milestone = "Parallel builds, source fetching (srcinfo parsing), and container-isolated builds"
+
+[capabilities]
+commands = ["info", "build", "verify", "clean"]
+principles = [
+  "All external tool calls are overridable via environment variables",
+  "Checksums are computed in pure Rust (sha2 crate), never via shell-out",
+  "Logging uses tracing crate, controlled by SIGMAOS_LOG env var",
+]
+contract_version = "1.0.0"
+
+[cross_references]
+consumes = []
+consumed_by = [
+  "SigmaOS-update-system",
+  "SigmaOS-repo",
+  "SigmaOS-security-hardening",
+  "SigmaOS-config-system",
+]

@@ -6,9 +6,10 @@ use sigmaos_build_system::BuildSystem;
 use std::env;
 use std::path::PathBuf;
 use std::process::exit;
+use tracing_subscriber::EnvFilter;
 
 fn usage() -> ! {
-    eprintln!("usage: sigma-build --manifest <path.toml> <command>");
+    eprintln!("usage: sigma-build --manifest <path.toml> <command> [--json]");
     eprintln!("commands:");
     eprintln!("  info      show manifest summary");
     eprintln!("  build     build all packages in the manifest");
@@ -18,12 +19,17 @@ fn usage() -> ! {
 }
 
 fn main() {
+    tracing_subscriber::fmt()
+        .with_env_filter(EnvFilter::from_env("SIGMAOS_LOG"))
+        .init();
+
     let args: Vec<String> = env::args().skip(1).collect();
     if args.len() < 3 || args[0] != "--manifest" {
         usage();
     }
     let manifest_path = PathBuf::from(&args[1]);
     let command = args[2].as_str();
+    let json_output = args.get(3).map(|s| s.as_str()) == Some("--json");
 
     let manifest = match BuildSystem::load_manifest(&manifest_path) {
         Ok(m) => m,
@@ -35,7 +41,15 @@ fn main() {
             exit(1);
         }
     };
-    let sys = match BuildSystem::new(manifest) {
+
+    // Determine root from manifest file's parent directory
+    let manifest_root = manifest_path
+        .canonicalize()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+        .unwrap_or_else(|| PathBuf::from("."));
+
+    let sys = match BuildSystem::new_with_root(manifest, manifest_root) {
         Ok(s) => s,
         Err(e) => {
             eprintln!("sigma-build: {e}");
@@ -47,34 +61,44 @@ fn main() {
         match command {
             "info" => {
                 let m = sys.get_manifest();
-                println!("name: {}", m.name);
-                println!("version: {}", m.version);
-                println!("description: {}", m.description);
-                println!("packages: {}", m.packages.len());
-                for p in &m.packages {
-                    println!("  - {p}");
+                if json_output {
+                    let json = serde_json::to_string_pretty(m).map_err(|e| e.to_string())?;
+                    println!("{json}");
+                } else {
+                    println!("name: {}", m.name);
+                    println!("version: {}", m.version);
+                    println!("description: {}", m.description);
+                    println!("packages: {}", m.packages.len());
+                    for p in &m.packages {
+                        println!("  - {p}");
+                    }
+                    println!(
+                        "options: parallel={} clean={} verbose={} reproducible={}",
+                        m.build_options.parallel,
+                        m.build_options.clean,
+                        m.build_options.verbose,
+                        m.build_options.reproducible
+                    );
                 }
-                println!(
-                    "options: parallel={} clean={} verbose={} reproducible={}",
-                    m.build_options.parallel,
-                    m.build_options.clean,
-                    m.build_options.verbose,
-                    m.build_options.reproducible
-                );
             }
             "build" => match sys.build() {
                 Ok(r) => {
-                    println!("built {} package(s)", r.packages.len());
-                    println!(
-                        "verification: {}",
-                        if r.verification.valid {
-                            "valid"
-                        } else {
-                            "FAILED"
+                    if json_output {
+                        let json = serde_json::to_string_pretty(&r).map_err(|e| e.to_string())?;
+                        println!("{json}");
+                    } else {
+                        println!("built {} package(s)", r.packages.len());
+                        println!(
+                            "verification: {}",
+                            if r.verification.valid {
+                                "valid"
+                            } else {
+                                "FAILED"
+                            }
+                        );
+                        for e in &r.verification.errors {
+                            eprintln!("  error: {e}");
                         }
-                    );
-                    for e in &r.verification.errors {
-                        eprintln!("  error: {e}");
                     }
                     if !r.verification.valid {
                         return Err("build verification failed".into());
@@ -87,11 +111,11 @@ fn main() {
                 Ok(false) => return Err("build verification failed".into()),
                 Err(e) => return Err(e.to_string()),
             },
-            "clean" => sys.clean().map_err(|e| e.to_string())?,
+            "clean" => {
+                sys.clean().map_err(|e| e.to_string())?;
+                println!("cleaned build artifacts");
+            }
             other => return Err(format!("unknown command: {other}")),
-        }
-        if command == "clean" {
-            println!("cleaned build artifacts");
         }
         Ok(())
     })();

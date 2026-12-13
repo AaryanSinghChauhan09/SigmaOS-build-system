@@ -1,18 +1,37 @@
-# SigmaOS-build-system
+# SigmaOS-build-system Wiki
 
-SigmaOS package build system — build orchestration and packaging pipeline (DevOps)
+`SigmaOS-build-system` orchestrates reproducible package builds for SigmaOS.
+It is a Rust library and `sigma-build` CLI binary that produces four output
+formats: SigmaPkg (native), Deb, RPM, and Tarball.
 
-## Overview
+## Quick Start
 
-`SigmaOS-build-system` is a SigmaOS component repository. It follows the fleet-wide
-engineering principles: single responsibility, fail-fast errors, secure
-defaults, AAA-tested code, and SigmaOS identity only.
+```sh
+sigma-build --manifest build.toml build
+sigma-build --manifest build.toml info --json
+```
 
-## Component Contract
+## Navigation
 
-See `COMPONENT.toml` for the machine-readable contract (`provides`,
-`depends_on`, maturity). See `AGENTS.md` for agent/contributor rules.
+| Page | Contents |
+|---|---|
+| [Architecture](Architecture.md) | Module map, cross-component diagram, env-var override table |
+| [Development](Development.md) | Build, test, mock scripts, AI-agent rules, known gaps |
+| [Package-Formats](Package-Formats.md) | SigmaPkg, Deb, RPM, Tarball details and env-var overrides |
+| [Cross-Compilation](Cross-Compilation.md) | Supported targets, `is_cross()`, `cross_env()` usage |
+| [Changelog](Changelog.md) | Full version history |
 
-## See Also
+## Component Identity
 
-- [SigmaOS](https://github.com/AaryanSinghChauhan09/SigmaOS) — fleet connector and registry
+- **Repository**: `SigmaOS-build-system`
+- **Binary**: `sigma-build`
+- **Version**: 0.2.0
+- **Language**: Rust
+- **License**: GPL-3.0-or-later
+
+## Consumed By
+
+- `SigmaOS-update-system` — applies packages produced here
+- `SigmaOS-repo` — publishes packages to the repository
+- `SigmaOS-security-hardening` — triggers builds for security fixes
+- `SigmaOS-config-system` — coordinates configuration-driven builds

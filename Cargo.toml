@@ -1,17 +1,26 @@
 [package]
 name = "sigmaos-build-system"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 description = "SigmaOS reproducible build system"
+
+[[bin]]
+name = "sigma-build"
+path = "src/main.rs"
 
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "1.0"
-log = "0.4"
-env_logger = "0.10"
+sha2 = "0.10"
+hex = "0.4"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 chrono = "0.4"
 walkdir = "2"
 toml = "0.8"
 directories = "5"
+
+[dev-dependencies]
+proptest = "1"

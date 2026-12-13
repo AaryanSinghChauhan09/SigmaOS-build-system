@@ -14,8 +14,11 @@ pub enum BuildError {
     #[error("WalkDir error: {0}")]
     WalkDir(#[from] walkdir::Error),
 
-    #[error("Build failed for package: {0}")]
-    BuildFailed(String),
+    #[error("build failed for package {package}: {stderr}")]
+    BuildFailed { package: String, stderr: String },
+
+    #[error("tool not found: {0}")]
+    ToolNotFound(String),
 
     #[error("Package not found: {0}")]
     PackageNotFound(String),

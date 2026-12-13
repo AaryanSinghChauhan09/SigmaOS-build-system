@@ -3,7 +3,7 @@ use crate::package::PackageBuilder;
 use crate::verifier::BuildVerifier;
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BuildManifest {
@@ -96,6 +96,7 @@ impl BuildOptions {
 
 pub struct BuildSystem {
     manifest: BuildManifest,
+    manifest_root: PathBuf,
     package_builder: PackageBuilder,
     verifier: BuildVerifier,
 }
@@ -107,6 +108,19 @@ impl BuildSystem {
 
         Ok(Self {
             manifest,
+            manifest_root: PathBuf::from("."),
+            package_builder,
+            verifier,
+        })
+    }
+
+    pub fn new_with_root(manifest: BuildManifest, root: PathBuf) -> Result<Self, BuildError> {
+        let package_builder = PackageBuilder::new()?;
+        let verifier = BuildVerifier::new()?;
+
+        Ok(Self {
+            manifest,
+            manifest_root: root,
             package_builder,
             verifier,
         })
@@ -120,17 +134,19 @@ impl BuildSystem {
 
     pub fn build(&self) -> Result<BuildResult, BuildError> {
         self.manifest.build_options.validate_target()?;
-        log::info!("Starting build for {}", self.manifest.name);
+        tracing::info!("Starting build for {}", self.manifest.name);
 
         if self.manifest.build_options.clean {
-            self.clean_build()?;
+            self.clean_at(&self.manifest_root)?;
         }
 
         let mut built_packages = Vec::new();
 
         for package in &self.manifest.packages {
-            log::info!("Building package: {}", package);
-            let package_result = self.package_builder.build_package(package)?;
+            tracing::info!(package = %package, "building package");
+            let package_result = self
+                .package_builder
+                .build_package(package, &self.manifest.version)?;
             built_packages.push(package_result);
         }
 
@@ -148,20 +164,20 @@ impl BuildSystem {
     }
 
     pub fn clean(&self) -> Result<(), BuildError> {
-        self.clean_build()
+        self.clean_at(&self.manifest_root)
     }
 
     pub fn get_manifest(&self) -> &BuildManifest {
         &self.manifest
     }
 
-    fn clean_build(&self) -> Result<(), BuildError> {
-        let build_dir = PathBuf::from("build");
+    pub fn clean_at(&self, root: &Path) -> Result<(), BuildError> {
+        let build_dir = root.join("build");
         if build_dir.exists() {
             fs::remove_dir_all(&build_dir)?;
         }
 
-        let target_dir = PathBuf::from("target");
+        let target_dir = root.join("target");
         if target_dir.exists() {
             fs::remove_dir_all(&target_dir)?;
         }
@@ -295,5 +311,29 @@ mod tests {
         };
         assert!(result.verification.valid);
         assert_eq!(result.packages.len(), 0);
+    }
+
+    #[test]
+    fn test_clean_at_removes_build_dir() {
+        let root = std::env::temp_dir().join(format!("bs-clean-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let build_dir = root.join("build");
+        std::fs::create_dir_all(&build_dir).unwrap();
+        let other_file = root.join("other.txt");
+        std::fs::write(&other_file, "keep me").unwrap();
+
+        let manifest = BuildManifest {
+            name: "test".to_string(),
+            version: "1.0.0".to_string(),
+            description: String::new(),
+            packages: vec![],
+            build_options: BuildOptions::default(),
+        };
+        let sys = BuildSystem::new(manifest).unwrap();
+        sys.clean_at(&root).unwrap();
+
+        assert!(!build_dir.exists());
+        assert!(other_file.exists());
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
