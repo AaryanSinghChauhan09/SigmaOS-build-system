@@ -86,7 +86,15 @@ impl PackageBuilder {
 
         let sigma_build_bin = tools::resolve("SIGMA_BUILD_BIN", "sigma-build");
 
-        tools::run(&sigma_build_bin, &["--force", "--no-confirm"], source_dir)?;
+        tools::run(&sigma_build_bin, &["--force", "--no-confirm"], source_dir).map_err(
+            |e| match e {
+                BuildError::BuildFailed { stderr, .. } => BuildError::BuildFailed {
+                    package: package_name.to_string(),
+                    stderr,
+                },
+                other => other,
+            },
+        )?;
 
         let pkg_file =
             source_dir.join(format!("{}-{}-x86_64.sigma.pkg.zst", package_name, version));

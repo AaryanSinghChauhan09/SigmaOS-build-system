@@ -8,6 +8,27 @@ use std::sync::Mutex;
 /// Global mutex to serialise tests that change the working directory.
 static CWD_MUTEX: Mutex<()> = Mutex::new(());
 
+/// RAII guard that restores the process working directory on drop,
+/// even if the test panics between `set_current_dir` calls.
+struct CwdGuard {
+    saved: PathBuf,
+}
+
+impl CwdGuard {
+    fn enter(new_dir: &std::path::Path) -> Self {
+        let saved = std::env::current_dir().expect("cannot get cwd");
+        std::env::set_current_dir(new_dir).expect("cannot set cwd");
+        CwdGuard { saved }
+    }
+}
+
+impl Drop for CwdGuard {
+    fn drop(&mut self) {
+        // Best-effort restore; if the saved path was deleted, ignore the error.
+        let _ = std::env::set_current_dir(&self.saved);
+    }
+}
+
 fn test_root(suffix: &str) -> PathBuf {
     std::env::temp_dir().join(format!("sigma-integ-{}-{}", suffix, std::process::id()))
 }
@@ -22,7 +43,7 @@ fn mock_script(name: &str) -> PathBuf {
 /// The mock_tar.sh script creates the output file, so PackageResult is Ok.
 #[test]
 fn test_tarball_build_with_mock_tar() {
-    let _guard = CWD_MUTEX.lock().unwrap();
+    let _lock = CWD_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
 
     let root = test_root("tarball");
     let _ = fs::remove_dir_all(&root);
@@ -39,13 +60,12 @@ fn test_tarball_build_with_mock_tar() {
     let mock_tar = mock_script("mock_tar.sh");
     std::env::set_var("SIGMA_TAR_BIN", &mock_tar);
 
-    let old_dir = std::env::current_dir().unwrap();
-    std::env::set_current_dir(&root).unwrap();
+    let result = {
+        let _cwd = CwdGuard::enter(&root);
+        let builder = PackageBuilder::with_format(PackageFormat::Tarball);
+        builder.build_package("mypkg", "0.2.0")
+    };
 
-    let builder = PackageBuilder::with_format(PackageFormat::Tarball);
-    let result = builder.build_package("mypkg", "0.2.0");
-
-    std::env::set_current_dir(&old_dir).unwrap();
     std::env::remove_var("SIGMA_TAR_BIN");
     let _ = fs::remove_dir_all(&root);
 
@@ -66,7 +86,7 @@ fn test_tarball_build_with_mock_tar() {
 /// Integration test: deb build with mock dpkg binary runs without ToolNotFound.
 #[test]
 fn test_deb_build_with_mock_dpkg() {
-    let _guard = CWD_MUTEX.lock().unwrap();
+    let _lock = CWD_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
 
     let root = test_root("deb");
     let _ = fs::remove_dir_all(&root);
@@ -81,13 +101,12 @@ fn test_deb_build_with_mock_dpkg() {
     let mock_dpkg = mock_script("mock_dpkg.sh");
     std::env::set_var("SIGMA_DPKG_BUILD_BIN", &mock_dpkg);
 
-    let old_dir = std::env::current_dir().unwrap();
-    std::env::set_current_dir(&root).unwrap();
+    let result = {
+        let _cwd = CwdGuard::enter(&root);
+        let builder = PackageBuilder::with_format(PackageFormat::Deb);
+        builder.build_package("mypkg", "0.2.0")
+    };
 
-    let builder = PackageBuilder::with_format(PackageFormat::Deb);
-    let result = builder.build_package("mypkg", "0.2.0");
-
-    std::env::set_current_dir(&old_dir).unwrap();
     std::env::remove_var("SIGMA_DPKG_BUILD_BIN");
     let _ = fs::remove_dir_all(&root);
 
@@ -108,7 +127,7 @@ fn test_deb_build_with_mock_dpkg() {
 /// Integration test: build with a tool that exits 1 returns BuildFailed.
 #[test]
 fn test_build_with_failing_tool_returns_build_failed() {
-    let _guard = CWD_MUTEX.lock().unwrap();
+    let _lock = CWD_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
 
     let root = test_root("fail");
     let _ = fs::remove_dir_all(&root);
@@ -119,13 +138,12 @@ fn test_build_with_failing_tool_returns_build_failed() {
     // /bin/false exits 1, simulating a failing build tool
     std::env::set_var("SIGMA_TAR_BIN", "/bin/false");
 
-    let old_dir = std::env::current_dir().unwrap();
-    std::env::set_current_dir(&root).unwrap();
+    let result = {
+        let _cwd = CwdGuard::enter(&root);
+        let builder = PackageBuilder::with_format(PackageFormat::Tarball);
+        builder.build_package("mypkg", "0.2.0")
+    };
 
-    let builder = PackageBuilder::with_format(PackageFormat::Tarball);
-    let result = builder.build_package("mypkg", "0.2.0");
-
-    std::env::set_current_dir(&old_dir).unwrap();
     std::env::remove_var("SIGMA_TAR_BIN");
     let _ = fs::remove_dir_all(&root);
 

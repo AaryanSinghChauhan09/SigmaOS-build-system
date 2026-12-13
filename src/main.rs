@@ -19,9 +19,8 @@ fn usage() -> ! {
 }
 
 fn main() {
-    tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::from_env("SIGMAOS_LOG"))
-        .init();
+    let filter = EnvFilter::try_from_env("SIGMAOS_LOG").unwrap_or_else(|_| EnvFilter::new("warn"));
+    tracing_subscriber::fmt().with_env_filter(filter).init();
 
     let args: Vec<String> = env::args().skip(1).collect();
     if args.len() < 3 || args[0] != "--manifest" {

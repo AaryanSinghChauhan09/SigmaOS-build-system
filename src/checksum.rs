@@ -1,12 +1,23 @@
 use crate::error::BuildError;
 use sha2::{Digest, Sha256};
+use std::io::{BufRead, BufReader};
 use std::path::Path;
 
-/// Compute SHA-256 of a file; return lowercase hex string.
+/// Compute SHA-256 of a file by streaming; return lowercase hex string.
 pub fn sha256_file(path: &Path) -> Result<String, BuildError> {
-    let bytes = std::fs::read(path)?;
-    let digest = Sha256::digest(&bytes);
-    Ok(hex::encode(digest))
+    let file = std::fs::File::open(path)?;
+    let mut reader = BufReader::new(file);
+    let mut hasher = Sha256::new();
+    loop {
+        let buf = reader.fill_buf()?;
+        if buf.is_empty() {
+            break;
+        }
+        hasher.update(buf);
+        let len = buf.len();
+        reader.consume(len);
+    }
+    Ok(hex::encode(hasher.finalize()))
 }
 
 #[cfg(test)]
