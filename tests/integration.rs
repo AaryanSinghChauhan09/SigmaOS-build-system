@@ -3,10 +3,18 @@ use sigmaos_build_system::{BuildError, BuildSystem, PackageBuilder, PackageForma
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 /// Global mutex to serialise tests that change the working directory.
 static CWD_MUTEX: Mutex<()> = Mutex::new(());
+
+/// Global mutex to serialise tests that mutate process-global env vars
+/// (SIGMA_TAR_BIN, SIGMA_DPKG_BUILD_BIN, etc.).  Must be held across the
+/// full set → act → remove sequence to prevent races on parallel threads.
+fn env_lock() -> &'static Mutex<()> {
+    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+    LOCK.get_or_init(|| Mutex::new(()))
+}
 
 /// RAII guard that restores the process working directory on drop,
 /// even if the test panics between `set_current_dir` calls.
@@ -58,6 +66,7 @@ fn test_tarball_build_with_mock_tar() {
     fs::create_dir_all(&build_dir).unwrap();
 
     let mock_tar = mock_script("mock_tar.sh");
+    let _env_guard = env_lock().lock().unwrap();
     std::env::set_var("SIGMA_TAR_BIN", &mock_tar);
 
     let result = {
@@ -67,6 +76,7 @@ fn test_tarball_build_with_mock_tar() {
     };
 
     std::env::remove_var("SIGMA_TAR_BIN");
+    drop(_env_guard);
     let _ = fs::remove_dir_all(&root);
 
     // mock_tar.sh creates the output file, so result should be Ok
@@ -99,6 +109,7 @@ fn test_deb_build_with_mock_dpkg() {
     fs::create_dir_all(&build_dir).unwrap();
 
     let mock_dpkg = mock_script("mock_dpkg.sh");
+    let _env_guard = env_lock().lock().unwrap();
     std::env::set_var("SIGMA_DPKG_BUILD_BIN", &mock_dpkg);
 
     let result = {
@@ -108,6 +119,7 @@ fn test_deb_build_with_mock_dpkg() {
     };
 
     std::env::remove_var("SIGMA_DPKG_BUILD_BIN");
+    drop(_env_guard);
     let _ = fs::remove_dir_all(&root);
 
     // mock_dpkg exits 0 so we won't get BuildFailed or ToolNotFound;
@@ -136,6 +148,7 @@ fn test_build_with_failing_tool_returns_build_failed() {
     fs::create_dir_all(&source_dir).unwrap();
 
     // /bin/false exits 1, simulating a failing build tool
+    let _env_guard = env_lock().lock().unwrap();
     std::env::set_var("SIGMA_TAR_BIN", "/bin/false");
 
     let result = {
@@ -145,6 +158,7 @@ fn test_build_with_failing_tool_returns_build_failed() {
     };
 
     std::env::remove_var("SIGMA_TAR_BIN");
+    drop(_env_guard);
     let _ = fs::remove_dir_all(&root);
 
     assert!(
