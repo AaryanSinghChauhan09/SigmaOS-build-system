@@ -32,4 +32,5 @@ consumed_by = [
   "SigmaOS-repo",
   "SigmaOS-security-hardening",
   "SigmaOS-config-system",
+  "SigmaOS-ISO",
 ]
