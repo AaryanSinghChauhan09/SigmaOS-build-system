@@ -7,3 +7,7 @@ Automated agents working on this component must:
 - Keep all code and documentation SigmaOS-native (no foreign distro references).
 - Run `cargo test --offline` (with `--lib` for `#![no_std]` kernel crates) before committing.
 - Keep `COMPONENT.toml`, `README.md` (`## See Also`), and `tools-sigmaos.sh` up to date.
+
+## Repository Skill
+
+- Read `.agents/skills/sigmaos-build-system-maintenance/SKILL.md` before changing code, tests, manifests, or documentation.
