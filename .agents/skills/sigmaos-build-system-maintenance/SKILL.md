@@ -1,6 +1,6 @@
 ---
 name: sigmaos-build-system-maintenance
-description: Maintain SigmaOS-build-system (system): SigmaOS package build system — build orchestration and packaging pipeline
+description: "Maintain SigmaOS-build-system (system): SigmaOS package build system — build orchestration and packaging pipeline"
 ---
 
 # SigmaOS-build-system Maintenance & Parity Skill
