@@ -57,6 +57,12 @@ Architectural and reliability patterns inspired by mature open-source components
 
 - [ ] Deliver declared next milestone: Hardware and runtime integration.
 
+### 4.1a Debian-Edition Readiness
+
+- [ ] Build orchestration should cover both tracks: archiso/docker path
+      and `scripts/build_debian_live.sh` (live-build) path; keep
+      `SOURCE_DATE_EPOCH` + manifest generation for reproducibility.
+
 ### 4.2 Architecture & Feature Roadmap (Package Management, Build Systems & ISO/Installer)
 
 1. Implement atomic, lockfile-guarded transactions with pre/post-transaction hooks and rollback snapshots (pacman/Nix pattern).
