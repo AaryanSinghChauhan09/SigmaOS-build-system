@@ -11,7 +11,7 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 - **Implementation:** Rust — 11 source file(s), ~1457 LOC + 4 shell script(s), ~112 LOC
 - **Language:** rust · **Maturity:** implemented
 - **Tests:** `tests/` present · **CI workflows:** 2
-- **Last commit:** docs(wiki): remove stray .bak migration artifacts (2026-12-20)
+- **Last commit:** docs(skill): sync skills/ mirror with filled .agents status (2026-12-21)
 - **Working tree:** clean
 
 ## Connection status
@@ -22,6 +22,15 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 - **Interconnect:** `tools-sigmaos.sh` present
 - **Provides:** component
 - **Depends on:** —
+
+## What's next
+
+- **Declared maturity:** `implemented`
+- **Next milestone:** Parallel builds, source fetching (srcinfo parsing), and container-isolated builds
+- **Test evidence:** Compiles and passes unit, integration, and property-based tests (33 tests total)
+- Declared next milestone: Parallel builds, source fetching (srcinfo parsing), and container-isolated builds
+- Harden edge cases, extend differential tests against the reference behavior, and wire the component into the ISO image / dependent suites.
+- Agent entry points: `AGENTS.md` (rules), `STATUS.md` (current state + fleet connections), `COMPONENT.toml` (contract), `wiki/` (full docs).
 
 ## AI agent rules for future development
 
