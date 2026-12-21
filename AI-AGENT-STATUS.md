@@ -8,7 +8,7 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-build-system
 - **Description:** SigmaOS package build system — build orchestration and packaging pipeline
-- **Implementation:** Rust crate — 8 source file(s), ~1083 LOC
+- **Implementation:** Rust — 11 source file(s), ~1457 LOC + 4 shell script(s), ~112 LOC
 - **Language:** rust · **Maturity:** implemented
 - **Tests:** `tests/` present · **CI workflows:** 2
 - **Last commit:** docs(wiki): remove stray .bak migration artifacts (2026-12-20)
