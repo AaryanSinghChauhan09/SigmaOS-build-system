@@ -8,7 +8,7 @@ description = "SigmaOS package build system — build orchestration and packagin
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["sigma-build", "sigmaos-build-system"]
 depends_on = []
 
 [maturity]
