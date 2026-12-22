@@ -4,7 +4,7 @@ SigmaOS package build system — build orchestration and packaging pipeline
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `sigma-build`, `sigmaos-build-system`
 - **Maturity:** implemented
 - **Language:** rust
 
