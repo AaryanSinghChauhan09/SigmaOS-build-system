@@ -73,7 +73,7 @@ Architectural and reliability patterns inspired by mature open-source components
 
 ## What's next
 
-- **Declared maturity:** `implemented`
+- **Declared maturity:** `Implemented`
 - **Next milestone:** Parallel builds, source fetching (srcinfo parsing), and container-isolated builds
 - **Test evidence:** Compiles and passes unit, integration, and property-based tests (33 tests total)
 - Declared next milestone: Parallel builds, source fetching (srcinfo parsing), and container-isolated builds

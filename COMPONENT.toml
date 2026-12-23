@@ -12,7 +12,7 @@ provides = ["sigma-build", "sigmaos-build-system"]
 depends_on = []
 
 [maturity]
-status = "implemented"
+status = "Implemented"
 test_evidence = "Compiles and passes unit, integration, and property-based tests (33 tests total)"
 next_milestone = "Parallel builds, source fetching (srcinfo parsing), and container-isolated builds"
 

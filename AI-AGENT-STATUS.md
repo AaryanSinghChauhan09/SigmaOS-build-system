@@ -9,10 +9,10 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 - **Component:** SigmaOS-build-system
 - **Description:** SigmaOS package build system — build orchestration and packaging pipeline
 - **Implementation:** Rust — 11 source file(s), ~1457 LOC + 4 shell script(s), ~112 LOC
-- **Language:** rust · **Maturity:** implemented
+- **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 2
 - **Last commit:** ci: add least-privilege permissions (contents: read) (2026-12-22)
-- **Working tree:** clean
+- **Working tree:** 1 uncommitted change(s)
 
 ## Connection status
 
@@ -25,7 +25,7 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 ## What's next
 
-- **Declared maturity:** `implemented`
+- **Declared maturity:** `Implemented`
 - **Next milestone:** Parallel builds, source fetching (srcinfo parsing), and container-isolated builds
 - **Test evidence:** Compiles and passes unit, integration, and property-based tests (33 tests total)
 - Declared next milestone: Parallel builds, source fetching (srcinfo parsing), and container-isolated builds
