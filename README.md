@@ -90,6 +90,12 @@ cargo clippy -- -D warnings
 - `x86_64-unknown-linux-musl`
 - `aarch64-unknown-linux-musl`
 
+## What's next
+
+- Declared next milestone: Parallel builds, source fetching (srcinfo parsing), and container-isolated builds
+- Harden edge cases, extend differential tests against the reference behavior, and wire the component into the ISO image / dependent suites.
+- Agent entry points: `AGENTS.md` (rules), `STATUS.md` (current state + fleet connections), `COMPONENT.toml` (contract), `wiki/` (full docs).
+
 ## See Also
 
 - [SigmaOS-update-system](https://github.com/AaryanSinghChauhan09/SigmaOS-update-system) — consumes packages built here
