@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** SigmaOS package build system — build orchestration and packaging pipeline
+- **Description:** Package build system — build orchestration and packaging pipeline
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-build-system` · Version `0.1.0` · Kind `build_ci` · Category `DevOps`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No

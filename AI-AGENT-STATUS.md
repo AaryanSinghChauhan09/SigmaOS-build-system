@@ -7,7 +7,7 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 ## Current working status
 
 - **Component:** SigmaOS-build-system
-- **Description:** SigmaOS package build system — build orchestration and packaging pipeline
+- **Description:** Package build system — build orchestration and packaging pipeline
 - **Implementation:** Rust — 11 source file(s), ~1457 LOC + 4 shell script(s), ~112 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 2

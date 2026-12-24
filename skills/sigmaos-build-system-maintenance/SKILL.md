@@ -13,7 +13,7 @@ Use this skill whenever modifying `SigmaOS-build-system` code, tests, manifests,
 |-------|-------|
 | **Name** | `SigmaOS-build-system` |
 | **Kebab** | `build-system` |
-| **Description** | SigmaOS package build system — build orchestration and packaging pipeline |
+| **Description** | Package build system — build orchestration and packaging pipeline |
 | **Version** | 0.2.0 |
 | **Kind** | component |
 | **Category** | Utilities |

@@ -1,6 +1,6 @@
 # SigmaOS-build-system Component Wiki
 
-SigmaOS package build system — build orchestration and packaging pipeline
+Package build system — build orchestration and packaging pipeline
 
 ## Component contract
 

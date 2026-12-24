@@ -4,7 +4,7 @@ version = "0.2.0"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "SigmaOS package build system — build orchestration and packaging pipeline"
+description = "Package build system — build orchestration and packaging pipeline"
 license = "GPL-3.0-or-later"
 upstream = []
 
